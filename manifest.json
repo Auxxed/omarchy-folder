@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "auxxed.folder",
+  "name": "Folder",
+  "version": "1.0.0",
+  "author": "Auxxed",
+  "license": "MIT",
+  "description": "Folds the bar widgets beside it away behind one folder icon, and brings them back with a click. The widgets never leave the bar, so each keeps its own service, panel, IPC and keybinding; the folder only hides and shows the bar's own slots for them. It holds the run of widgets on its inner side, towards the middle of the bar, up to the next folder. Put widgets in by dragging them past the folder or by ticking them in its chooser (right click). It opens when a hidden widget's panel opens, and folds away by itself once the pointer has left.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Folder",
+    "description": "Widgets folded away behind one icon. Left click opens and folds, right click chooses what goes in.",
+    "category": "System",
+    "aliases": [
+      "folder",
+      "drawer",
+      "group",
+      "hide",
+      "hidden",
+      "overflow",
+      "declutter",
+      "tidy"
+    ],
+    "allowMultiple": true,
+    "defaultSection": "left",
+    "defaults": {
+      "hoverOpen": false,
+      "autoClose": 8,
+      "showCount": false
+    },
+    "schema": [
+      {
+        "key": "hoverOpen",
+        "type": "boolean",
+        "label": "Open on hover",
+        "description": "Open when the pointer rests on the folder, and fold away soon after it leaves the row.",
+        "defaultValue": false
+      },
+      {
+        "key": "autoClose",
+        "type": "number",
+        "label": "Fold away by itself (s)",
+        "description": "Seconds after the pointer leaves the folder's row, never while one of its panels is open; 0 stays open until clicked.",
+        "defaultValue": 8
+      },
+      {
+        "key": "showCount",
+        "type": "boolean",
+        "label": "Count on the icon",
+        "description": "How many widgets are put away, beside the closed folder.",
+        "defaultValue": false
+      }
+    ]
+  }
+}
