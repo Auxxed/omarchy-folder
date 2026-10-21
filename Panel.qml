@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Folder.js" as F
 
@@ -31,7 +32,7 @@ Panel {
     if (service && !service.owner) service.owner = root
   }
 
-  readonly property color fg: bar ? bar.foreground : Color.foreground
+  readonly property color fg: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(fg, 1.45)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property bool vertical: bar ? bar.vertical === true : false
@@ -77,7 +78,8 @@ Panel {
     var offset = F.rowOffset(drawn, rowIds)
     return offset >= 0 ? F.folderOrdinal(drawn, offset + rowIndex) : F.folderOrdinal(rowIds, rowIndex)
   }
-  readonly property string key: ready && screenName !== "" ? F.stateKey(screenName, region, ordinal) : ""
+  // A screen Qt cannot name (offscreen, a mirror) still gets a key.
+  readonly property string key: ready ? F.stateKey(screenName !== "" ? screenName : "screen", region, ordinal) : ""
   readonly property var memberIds: memberSlots.map(function(s) { return String(s.moduleName || "") })
   readonly property var memberNames: memberSlots.map(function(s) { return F.displayName(s.registryMetadata, s.moduleName) })
 
@@ -386,6 +388,13 @@ Panel {
     return config && config.layout ? config.layout : null
   }
 
+  // The widget pinned to the middle of the bar; the bar lays the centre
+  // out around it, so it stays where it is.
+  function centerAnchor() {
+    var config = bar && bar.shell ? bar.shell.barConfig : null
+    return config && typeof config.centerAnchor === "string" ? config.centerAnchor : ""
+  }
+
   function buildChoices() {
     var layout = rawLayout()
     var model = ready ? F.rawModel(layout, region, ordinal) : null
@@ -394,13 +403,14 @@ Panel {
       return
     }
     var names = slotNames()
+    var anchor = centerAnchor()
     var out = []
     var sections = ["left", "center", "right"]
     for (var s = 0; s < sections.length; s++) {
       var ids = F.entryIds(layout[sections[s]])
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i]
-        if (id === "" || F.isFolder(id)) continue
+        if (id === "" || F.isFolder(id) || id === anchor) continue
         out.push({
           id: id,
           name: names[id] || F.prettyId(id),
@@ -521,6 +531,7 @@ Panel {
   function ipcTuck(id) {
     if (!F.validId(id)) return "not a widget id"
     if (F.isFolder(id)) return "a folder cannot go in a folder"
+    if (id === centerAnchor()) return id + " anchors the middle of the bar and stays there"
     var layout = rawLayout()
     var sections = ["left", "center", "right"]
     var at = null
@@ -612,7 +623,7 @@ Panel {
     text: F.barText(root.expanded, root.memberSlots.length, root.showCount)
     tooltipText: F.tooltip(root.memberNames, root.expanded && !root.peeking, root.ready)
     useActiveColor: true
-    activeColor: Color.accent
+    activeColor: Commons.Color.accent
     active: root.expanded && !root.peeking
     dimmed: !root.ready
     onPressed: function(b) {
@@ -674,7 +685,7 @@ Panel {
               anchors.left: parent.left
               anchors.verticalCenter: parent.verticalCenter
               text: root.expanded ? F.GLYPH.open : F.GLYPH.closed
-              color: root.expanded ? Color.accent : root.fg
+              color: root.expanded ? Commons.Color.accent : root.fg
               font.family: root.fontFamily
               font.pixelSize: Style.font.display + Style.space(4)
               Behavior on color { ColorAnimation { duration: 180 } }
@@ -684,7 +695,7 @@ Panel {
               id: openSwitch
               checked: root.expanded && !root.peeking
               foreground: root.fg
-              accent: Color.accent
+              accent: Commons.Color.accent
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               onToggled: root.toggleFolder()
@@ -750,13 +761,18 @@ Panel {
             font.pixelSize: Style.font.bodySmall
           }
 
-          Repeater {
-            model: root.insideChoices
-            ChoiceToggle {
-              required property var modelData
-              required property int index
-              choice: modelData
-              navIndex: index
+          Column {
+            width: parent.width
+            spacing: Style.space(2)
+
+            Repeater {
+              model: root.insideChoices
+              ChoiceRow {
+                required property var modelData
+                required property int index
+                choice: modelData
+                navIndex: index
+              }
             }
           }
 
@@ -768,13 +784,18 @@ Panel {
             fontFamily: root.fontFamily
           }
 
-          Repeater {
-            model: root.outsideChoices
-            ChoiceToggle {
-              required property var modelData
-              required property int index
-              choice: modelData
-              navIndex: root.insideChoices.length + index
+          Column {
+            width: parent.width
+            spacing: Style.space(2)
+
+            Repeater {
+              model: root.outsideChoices
+              ChoiceRow {
+                required property var modelData
+                required property int index
+                choice: modelData
+                navIndex: root.insideChoices.length + index
+              }
             }
           }
 
@@ -784,7 +805,7 @@ Panel {
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             text: root.toast
-            color: bar ? bar.urgent : Color.urgent
+            color: bar ? bar.urgent : Commons.Color.urgent
             font.family: root.fontFamily
             font.pixelSize: Style.font.bodySmall
           }
@@ -864,28 +885,83 @@ Panel {
   component OptionToggle: Toggle {
     width: parent ? parent.width : implicitWidth
     foreground: root.fg
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: root.fontFamily
     titleSize: Style.font.body
   }
 
-  component ChoiceToggle: Toggle {
+  // One widget in the chooser: a tick when it is in the folder, its name,
+  // and where on the bar it sits. A click moves it in or out.
+  component ChoiceRow: Item {
+    id: choiceRow
+
     property var choice: null
     property int navIndex: -1
+    readonly property bool inside: choice ? choice.inside === true : false
+    readonly property bool cursor: root.keyboardNav && root.cursorIndex === navIndex
+    readonly property bool hot: cursor || choiceMouse.containsMouse
 
-    width: parent ? parent.width : implicitWidth
-    foreground: root.fg
-    accent: Color.accent
-    fontFamily: root.fontFamily
-    titleSize: Style.font.body
-    enabled: !root.busy
-    opacity: root.busy ? 0.6 : 1
-    label: choice ? choice.name : ""
-    description: !choice ? "" : (choice.inside
-      ? "Put away · click to bring it back beside the folder"
-      : F.sectionLabel(choice.section, root.vertical) + " of the bar · click to put it away")
-    checked: choice ? choice.inside : false
-    hasCursor: root.keyboardNav && root.cursorIndex === navIndex
-    onClicked: root.choose(choice)
+    width: parent ? parent.width : 0
+    implicitHeight: Math.max(Style.space(30), choiceName.implicitHeight + Style.space(12))
+    opacity: root.busy ? 0.55 : 1
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.cornerRadius > 0 ? Style.space(6) : 0
+      color: choiceRow.hot ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.08) : "transparent"
+      border.width: choiceRow.cursor ? 1 : 0
+      border.color: Commons.Color.accent
+    }
+
+    Text {
+      id: choiceMark
+      textFormat: Text.PlainText
+      anchors.left: parent.left
+      anchors.leftMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      text: choiceRow.inside ? F.GLYPH.inside : F.GLYPH.outside
+      color: choiceRow.inside ? Commons.Color.accent : root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.title
+    }
+
+    Text {
+      id: choiceName
+      textFormat: Text.PlainText
+      anchors.left: choiceMark.right
+      anchors.leftMargin: Style.space(10)
+      anchors.right: choiceWhere.left
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      text: choiceRow.choice ? choiceRow.choice.name : ""
+      color: root.fg
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.body
+      elide: Text.ElideRight
+    }
+
+    Text {
+      id: choiceWhere
+      textFormat: Text.PlainText
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(10)
+      anchors.verticalCenter: parent.verticalCenter
+      text: !choiceRow.choice ? "" : (choiceRow.inside
+        ? (choiceRow.hot ? "bring back" : "")
+        : (choiceRow.hot ? "put away" : F.sectionLabel(choiceRow.choice.section, root.vertical)))
+      color: choiceRow.hot ? Commons.Color.accent : root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+    }
+
+    MouseArea {
+      id: choiceMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      enabled: !root.busy
+      cursorShape: Qt.PointingHandCursor
+      onEntered: root.keyboardNav = false
+      onClicked: root.choose(choiceRow.choice)
+    }
   }
 }

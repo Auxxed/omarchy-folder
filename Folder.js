@@ -9,7 +9,9 @@ var FOLDER_ID = "auxxed.folder"
 var GLYPH = {
   closed: "\u{F024B}",
   open: "\u{F0770}",
-  empty: "\u{F0256}"
+  empty: "\u{F0256}",
+  inside: "\u{F0132}",
+  outside: "\u{F0131}"
 }
 
 var MAX_NAMES = 6
