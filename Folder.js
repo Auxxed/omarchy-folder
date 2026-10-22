@@ -20,7 +20,10 @@ var REVEAL_SPREAD = 0.35
 
 function plain(value, max) {
   var text = String(value === undefined || value === null ? "" : value)
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩<>&]/g, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff<>]/g, "")
+    // The bar's tooltip reads markup, so an ampersand becomes a word.
+    .replace(/\s*&\s*/g, " and ")
+    .replace(/\s+/g, " ")
     .trim()
   var limit = max > 0 ? max : 80
   return text.length > limit ? text.slice(0, limit - 1) + "…" : text

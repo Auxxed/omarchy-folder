@@ -62,4 +62,13 @@ test("no network, no files outside shell.json writes by the shell", () => {
   }
 })
 
+test("no invisible or bidi characters in the sources", () => {
+  const bad = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u00ad]/
+  for (const name of ["Folder.js", "Panel.qml", "Service.qml", "manifest.json", "README.md",
+                      "tests/test_folder.js", "tests/test_hardening.js"]) {
+    const lines = read(name).split("\n")
+    lines.forEach((line, i) => assert.ok(!bad.test(line), name + ":" + (i + 1) + " has an invisible character"))
+  }
+})
+
 console.log(passed + " tests passed")

@@ -259,7 +259,9 @@ test("rawModel counts folders, so the pinned tray cannot shift it", () => {
 })
 
 test("plain", () => {
-  assert.strictEqual(F.plain("a‮b\u0007c<>&"), "abc")
+  assert.strictEqual(F.plain("a\u202eb\u0007c<>"), "abc")
+  assert.strictEqual(F.plain("Mouse & headset battery"), "Mouse and headset battery")
+  assert.strictEqual(F.plain("  a \n\t b  "), "a b")
   assert.strictEqual(F.plain("x".repeat(100), 10).length, 10)
   assert.strictEqual(F.plain(null), "")
 })
