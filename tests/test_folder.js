@@ -266,4 +266,53 @@ test("plain", () => {
   assert.strictEqual(F.plain(null), "")
 })
 
+// The layout the shell writes since its widget pool: the middle is three lists.
+const POOLED = {
+  left: ["omarchy.menu", { id: FOLDER, autoClose: 8 }, "auxxed.ports", "auxxed.lights"],
+  centerBegin: [{ id: "auxxed.screentime" }, { id: "auxxed.replay" }],
+  center: [{ id: "omarchy.clock" }],
+  centerEnd: ["omarchy.elsewhen", "auxxed.tvremote"],
+  right: ["omarchy.tray", "auxxed.sysload"]
+}
+
+test("every section the layout has is walked, in reading order", () => {
+  assert.deepStrictEqual(F.layoutSections(POOLED), ["left", "centerBegin", "center", "centerEnd", "right"])
+  assert.deepStrictEqual(F.layoutSections({ left: [], center: [], right: [] }), ["left", "center", "right"])
+  assert.deepStrictEqual(F.layoutSections({ left: [], right: "junk", tray: [] }), ["left"])
+  assert.deepStrictEqual(F.layoutSections(null), [])
+})
+
+test("a widget beside the clock is found where the shell's move expects it", () => {
+  assert.deepStrictEqual(F.findEntry(POOLED, "auxxed.replay"), { section: "centerBegin", index: 1 })
+  assert.deepStrictEqual(F.findEntry(POOLED, "auxxed.tvremote"), { section: "centerEnd", index: 1 })
+  assert.deepStrictEqual(F.findEntry(POOLED, "auxxed.sysload"), { section: "right", index: 1 })
+  assert.strictEqual(F.findEntry(POOLED, "auxxed.nope"), null)
+  assert.strictEqual(F.findEntry(null, "auxxed.replay"), null)
+  // ...and the placement that puts it in the left folder says so.
+  const model = F.rawModel(POOLED, "left", 0)
+  const at = F.findEntry(POOLED, "auxxed.replay")
+  assert.deepStrictEqual(F.tuckPlacement("left", model.range, model.folderIndex, at.section, at.index),
+    { section: "left", index: 4, fromSection: "centerBegin", fromIndex: 1 })
+})
+
+test("what the middle of the bar is laid out around stays put", () => {
+  // The new layout: whatever sits in the centred box.
+  assert.deepStrictEqual(F.anchoredIds(POOLED, undefined), ["omarchy.clock"])
+  // The old one named it, and its center section held ordinary widgets too.
+  const old = { left: [FOLDER], center: ["a.b", "omarchy.clock", "c.d"], right: [] }
+  assert.deepStrictEqual(F.anchoredIds(old, "omarchy.clock"), ["omarchy.clock"])
+  assert.deepStrictEqual(F.anchoredIds(old, ""), [])
+  assert.deepStrictEqual(F.anchoredIds(POOLED, "omarchy.clock"), ["omarchy.clock"])
+  assert.deepStrictEqual(F.anchoredIds(null, null), [])
+})
+
+test("folders beside the clock sort between left and right", () => {
+  const order = F.sortFolders([
+    { screen: "DP-2", section: "right", ordinal: 0 }, { screen: "DP-2", section: "centerEnd", ordinal: 0 },
+    { screen: "DP-2", section: "odd", ordinal: 0 }, { screen: "DP-2", section: "centerBegin", ordinal: 0 },
+    { screen: "DP-2", section: "left", ordinal: 0 }
+  ]).map(f => f.section)
+  assert.deepStrictEqual(order, ["left", "centerBegin", "centerEnd", "right", "odd"])
+})
+
 console.log(passed + " tests passed")

@@ -81,7 +81,16 @@ Panel {
   // A screen Qt cannot name (offscreen, a mirror) still gets a key.
   readonly property string key: ready ? F.stateKey(screenName !== "" ? screenName : "screen", region, ordinal) : ""
   readonly property var memberIds: memberSlots.map(function(s) { return String(s.moduleName || "") })
-  readonly property var memberNames: memberSlots.map(function(s) { return F.displayName(s.registryMetadata, s.moduleName) })
+  readonly property var memberNames: memberSlots.map(function(s) { return F.displayName(root.slotMeta(s), s.moduleName) })
+
+  // A widget's manifest entry, for its name. The bar used to keep it on the
+  // slot; since the widget pool it is on the slot's host.
+  function slotMeta(s) {
+    if (!s) return null
+    if (s.registryMetadata) return s.registryMetadata
+    var host = "host" in s ? s.host : null
+    return host && host.registryMetadata ? host.registryMetadata : null
+  }
 
   // The bar builds this widget inside a Loader inside its slot. The slot is
   // the item whose activeItem is this widget.
@@ -372,9 +381,9 @@ Panel {
     while (stack.length > 0 && seen < 4000) {
       var item = stack.pop()
       seen++
-      if (item && "moduleName" in item && "registryMetadata" in item && "activeItem" in item) {
+      if (item && "moduleName" in item && "activeItem" in item && ("registryMetadata" in item || "host" in item)) {
         var id = String(item.moduleName || "")
-        if (id !== "" && names[id] === undefined) names[id] = F.displayName(item.registryMetadata, id)
+        if (id !== "" && names[id] === undefined) names[id] = F.displayName(root.slotMeta(item), id)
         continue
       }
       var kids = item ? item.children : null
@@ -388,11 +397,11 @@ Panel {
     return config && config.layout ? config.layout : null
   }
 
-  // The widget pinned to the middle of the bar; the bar lays the centre
-  // out around it, so it stays where it is.
-  function centerAnchor() {
+  // The widgets pinned to the middle of the bar (the clock); the bar lays
+  // the centre out around them, so they stay where they are.
+  function anchored() {
     var config = bar && bar.shell ? bar.shell.barConfig : null
-    return config && typeof config.centerAnchor === "string" ? config.centerAnchor : ""
+    return F.anchoredIds(config ? config.layout : null, config ? config.centerAnchor : "")
   }
 
   function buildChoices() {
@@ -403,14 +412,14 @@ Panel {
       return
     }
     var names = slotNames()
-    var anchor = centerAnchor()
+    var fixed = anchored()
     var out = []
-    var sections = ["left", "center", "right"]
+    var sections = F.layoutSections(layout)
     for (var s = 0; s < sections.length; s++) {
       var ids = F.entryIds(layout[sections[s]])
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i]
-        if (id === "" || F.isFolder(id) || id === anchor) continue
+        if (id === "" || F.isFolder(id) || fixed.indexOf(id) !== -1) continue
         out.push({
           id: id,
           name: names[id] || F.prettyId(id),
@@ -531,15 +540,8 @@ Panel {
   function ipcTuck(id) {
     if (!F.validId(id)) return "not a widget id"
     if (F.isFolder(id)) return "a folder cannot go in a folder"
-    if (id === centerAnchor()) return id + " anchors the middle of the bar and stays there"
-    var layout = rawLayout()
-    var sections = ["left", "center", "right"]
-    var at = null
-    for (var s = 0; s < sections.length && !at; s++) {
-      var ids = F.entryIds(layout ? layout[sections[s]] : null)
-      var i = ids.indexOf(id)
-      if (i >= 0) at = { section: sections[s], index: i }
-    }
+    if (anchored().indexOf(id) !== -1) return id + " anchors the middle of the bar and stays there"
+    var at = F.findEntry(rawLayout(), id)
     if (!at) return id + " is not on the bar"
     var pick = F.pickTuckFolder(sortedFolders(focusedFolders()), at.section)
     if (!pick) return "no folder on the bar"

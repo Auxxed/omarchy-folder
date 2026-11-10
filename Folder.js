@@ -258,13 +258,47 @@ function validId(id) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(String(id || ""))
 }
 
-var SECTION_ORDER = { left: 0, center: 1, right: 2 }
+// The bar's sections in reading order. Since the shell's widget pool the
+// middle is three lists: what comes before the centred box, the box itself,
+// and what comes after it. An older layout has only left, center and right.
+var SECTIONS = ["left", "centerBegin", "center", "centerEnd", "right"]
+
+// The sections this layout really has, in reading order.
+function layoutSections(layout) {
+  return SECTIONS.filter(function(s) { return !!layout && Array.isArray(layout[s]) })
+}
+
+// The widgets the middle of the bar is laid out around, which stay where
+// they are: the old layout names one (centerAnchor); the new one keeps them
+// in the centred box, between centerBegin and centerEnd.
+function anchoredIds(layout, centerAnchor) {
+  var out = []
+  if (typeof centerAnchor === "string" && centerAnchor !== "") out.push(centerAnchor)
+  if (layout && (Array.isArray(layout.centerBegin) || Array.isArray(layout.centerEnd))) {
+    entryIds(layout.center).forEach(function(id) {
+      if (id !== "" && out.indexOf(id) === -1) out.push(id)
+    })
+  }
+  return out
+}
+
+// Where in the layout a widget sits: { section, index }, or null.
+function findEntry(layout, id) {
+  var sections = layoutSections(layout)
+  for (var s = 0; s < sections.length; s++) {
+    var i = entryIds(layout[sections[s]]).indexOf(id)
+    if (i >= 0) return { section: sections[s], index: i }
+  }
+  return null
+}
+
+var SECTION_ORDER = { left: 0, centerBegin: 1, center: 2, centerEnd: 3, right: 4 }
 
 function sortFolders(list) {
   return (Array.isArray(list) ? list : []).slice().sort(function(a, b) {
     if (a.screen !== b.screen) return a.screen < b.screen ? -1 : 1
-    var sa = SECTION_ORDER[a.section] !== undefined ? SECTION_ORDER[a.section] : 3
-    var sb = SECTION_ORDER[b.section] !== undefined ? SECTION_ORDER[b.section] : 3
+    var sa = SECTION_ORDER[a.section] !== undefined ? SECTION_ORDER[a.section] : 5
+    var sb = SECTION_ORDER[b.section] !== undefined ? SECTION_ORDER[b.section] : 5
     if (sa !== sb) return sa - sb
     return a.ordinal - b.ordinal
   })
