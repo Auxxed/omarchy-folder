@@ -71,4 +71,13 @@ test("no invisible or bidi characters in the sources", () => {
   }
 })
 
+test("animations honor Style.duration and no bare Color.x or rich text appears", () => {
+  for (const [name, src] of Object.entries(qml)) {
+    for (const bad of ["Text.RichText", "Text.StyledText", "Text.MarkdownText", "Text.AutoText"])
+      assert.strictEqual(src.indexOf(bad), -1, name + " has " + bad)
+    assert.ok(!/(?<![\w.])Color\.[a-z]/.test(src), name + " has bare Color.x")
+    assert.ok(!/\bduration:\s*\d+/.test(src), name + " has bare numeric animation duration")
+  }
+})
+
 console.log(passed + " tests passed")

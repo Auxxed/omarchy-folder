@@ -133,6 +133,7 @@ Panel {
     property int count: 0
     interval: 250
     onTriggered: {
+      if (!root || root.destroying) return
       count++
       root.attach()
     }
@@ -201,7 +202,7 @@ Panel {
     function onChildrenChanged() { root.refresh() }
   }
 
-  onParentChanged: Qt.callLater(root.attach)
+  onParentChanged: Qt.callLater(function() { if (root && !root.destroying) root.attach() })
   onKeyChanged: restore()
 
   // ------------------------------------------------------- open and closed
@@ -224,7 +225,7 @@ Panel {
     id: revealAnim
     target: root
     property: "reveal"
-    duration: 260
+    duration: Style.duration(260)
     easing.type: Easing.OutCubic
   }
 
@@ -261,7 +262,7 @@ Panel {
     if (restored || key === "" || !service) return
     restored = true
     if (service.isOpen(key)) setExpanded(true, false)
-    if (service.takeReopen(key)) Qt.callLater(root.open)
+    if (service.takeReopen(key)) Qt.callLater(function() { if (root && !root.destroying) root.open() })
   }
 
   // A hidden widget whose panel opens (its keybinding, `omarchy-shell <id>
@@ -333,7 +334,7 @@ Panel {
 
   Timer {
     id: closeTimer
-    onTriggered: if (root.expanded && !root.holding) root.setExpanded(false, true)
+    onTriggered: if (root && !root.destroying && root.expanded && !root.holding) root.setExpanded(false, true)
   }
 
   onButtonHoveredChanged: {
@@ -344,7 +345,7 @@ Panel {
   Timer {
     id: hoverOpenTimer
     interval: 160
-    onTriggered: if (root.hoverOpen && root.buttonHovered && !root.expanded) root.openFolder()
+    onTriggered: if (root && !root.destroying && root.hoverOpen && root.buttonHovered && !root.expanded) root.openFolder()
   }
 
   // ------------------------------------------------------------ the chooser
@@ -358,7 +359,7 @@ Panel {
   Timer {
     id: toastTimer
     interval: 4000
-    onTriggered: root.toast = ""
+    onTriggered: if (root) root.toast = ""
   }
 
   readonly property bool busy: service ? service.moving === true : false
@@ -465,6 +466,21 @@ Panel {
     if (n === 0) return
     keyboardNav = true
     cursorIndex = cursorIndex < 0 ? (dy > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, cursorIndex + dy))
+    Qt.callLater(showCursor)
+  }
+
+  function showCursor() {
+    if (!root || root.destroying || !panelFlick || !column || cursorIndex < 0) return
+    var inCount = insideChoices.length
+    var item = cursorIndex < inCount
+      ? (insideRepeater ? insideRepeater.itemAt(cursorIndex) : null)
+      : (outsideRepeater ? outsideRepeater.itemAt(cursorIndex - inCount) : null)
+    if (!item) return
+    var top = item.mapToItem(column, 0, 0).y
+    var bottom = top + item.height
+    if (top < panelFlick.contentY) panelFlick.contentY = Math.max(0, top - Style.space(8))
+    else if (bottom > panelFlick.contentY + panelFlick.height)
+      panelFlick.contentY = Math.min(Math.max(0, panelFlick.contentHeight - panelFlick.height), bottom - panelFlick.height + Style.space(8))
   }
 
   onOpenedChanged: {
@@ -485,7 +501,7 @@ Panel {
   Connections {
     target: root.service
     ignoreUnknownSignals: true
-    function onOwnerChanged() { Qt.callLater(root.claim) }
+    function onOwnerChanged() { Qt.callLater(function() { if (root && !root.destroying) root.claim() }) }
     function onMoveDone(key, id, ok, message) {
       if (key === root.key && !ok) root.say("Could not move " + F.prettyId(id) + ": " + message)
     }
@@ -593,7 +609,7 @@ Panel {
   Component.onCompleted: {
     if (service) service.register(root)
     claim()
-    Qt.callLater(root.attach)
+    Qt.callLater(function() { if (root && !root.destroying) root.attach() })
   }
 
   Component.onDestruction: {
@@ -622,7 +638,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: F.barText(root.expanded, root.memberSlots.length, root.showCount)
+    text: F.barText(root.expanded, root.memberSlots.length, root.showCount && !root.vertical)
     tooltipText: F.tooltip(root.memberNames, root.expanded && !root.peeking, root.ready)
     useActiveColor: true
     activeColor: Commons.Color.accent
@@ -690,7 +706,7 @@ Panel {
               color: root.expanded ? Commons.Color.accent : root.fg
               font.family: root.fontFamily
               font.pixelSize: Style.font.display + Style.space(4)
-              Behavior on color { ColorAnimation { duration: 180 } }
+              Behavior on color { ColorAnimation { duration: Style.duration(180) } }
             }
 
             ToggleSwitch {
@@ -768,6 +784,7 @@ Panel {
             spacing: Style.space(2)
 
             Repeater {
+              id: insideRepeater
               model: root.insideChoices
               ChoiceRow {
                 required property var modelData
@@ -791,6 +808,7 @@ Panel {
             spacing: Style.space(2)
 
             Repeater {
+              id: outsideRepeater
               model: root.outsideChoices
               ChoiceRow {
                 required property var modelData

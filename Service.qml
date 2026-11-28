@@ -90,7 +90,7 @@ Item {
     id: watchdog
     interval: 8000
     onTriggered: {
-      if (!root.moving) return
+      if (!root || !root.moving) return
       mover.running = false
       root.exitCode = 124
       root.outDone = true
@@ -122,14 +122,21 @@ Item {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        if (!root) return
         root.outText = String(text || "")
         root.outDone = true
         root.finishMove()
       }
     }
     onExited: function(code) {
+      if (!root) return
       root.exitCode = code
       root.finishMove()
     }
+  }
+
+  Component.onDestruction: {
+    watchdog.stop()
+    mover.running = false
   }
 }
