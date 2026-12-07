@@ -1,5 +1,14 @@
 # Folder for Omarchy
 
+**Keep a minimalist Omarchy top bar without losing any plugin — fold secondary widgets into an expandable bar folder while every background service, alert, and hotkey keeps running.**
+
+### Key Use Cases
+- **Clean, Uncluttered Top Bar** — Collapse rarely-clicked widgets (e.g. printer, downloads, lights, markets) into one tidy folder icon while keeping core status indicators visible.
+- **Zero Lost Functionality** — Folded widgets stay alive in the bar: alerts still fire, Screen Time keeps counting, and IPC commands (`omarchy-shell <plugin> open`) open the folder automatically.
+- **Multi-Folder Layouts** — Drop multiple folders across left, middle, or right bar sections; each automatically groups widgets toward the center up to the next folder.
+
+---
+
 A folder icon in the bar that folds the widgets beside it away, and brings them
 back with a click. A crowded bar becomes a few widgets you look at all day and
 a folder holding the rest.
