@@ -1,14 +1,5 @@
 # Folder for Omarchy
 
-**Keep a minimalist Omarchy top bar without losing any plugin — fold secondary widgets into an expandable bar folder while every background service, alert, and hotkey keeps running.**
-
-### Key Use Cases
-- **Clean, Uncluttered Top Bar** — Collapse rarely-clicked widgets (e.g. printer, downloads, lights, markets) into one tidy folder icon while keeping core status indicators visible.
-- **Zero Lost Functionality** — Folded widgets stay alive in the bar: alerts still fire, Screen Time keeps counting, and IPC commands (`omarchy-shell <plugin> open`) open the folder automatically.
-- **Multi-Folder Layouts** — Drop multiple folders across left, middle, or right bar sections; each automatically groups widgets toward the center up to the next folder.
-
----
-
 A folder icon in the bar that folds the widgets beside it away, and brings them
 back with a click. A crowded bar becomes a few widgets you look at all day and
 a folder holding the rest.
@@ -19,6 +10,41 @@ the folder only hides and shows the bar's own slots for them. So a folded-away
 Markets still sends its price alerts, Screen Time still counts, and
 `omarchy-shell markets open` or a panel hotkey still opens Markets, with the
 folder opening around it.
+
+## Install
+
+You need Omarchy. The folder is a plugin for its shell bar (`omarchy-shell`,
+which runs on Hyprland). Waybar does not load it.
+
+From a terminal:
+
+```sh
+omarchy plugin add https://github.com/Auxxed/omarchy-folder.git --enable --section left
+```
+
+`omarchy plugin install` is the same command. Omarchy prints the URL and asks
+you to confirm before it copies anything, because a plugin runs inside the
+desktop with your user account. Yes clones the repo to
+`~/.config/omarchy/plugins/auxxed.folder` and puts one folder icon on the left
+of the bar, after the workspace indicators. Adding only copies the files into
+place.
+
+The icon starts empty. Right click it and tick the widgets you want put away,
+or drag them onto its inner side, toward the middle of the bar.
+
+Without `--section`, the command asks which part of the bar to use. Left is
+the default. The menu does the same thing: Super + Space, then Setup, Plugins,
+Add Plugin, and paste the git URL.
+
+A second folder is another `{ "id": "auxxed.folder" }` in the bar layout in
+`~/.config/omarchy/shell.json`. The shell reloads that file when you save it.
+On the right, put the entry at the outer end of the section so the folder
+holds the widgets before it. `omarchy plugin enable auxxed.folder --section
+right` moves the icon already on the bar. It does not add a second one.
+
+```sh
+omarchy plugin update auxxed.folder
+```
 
 ## What goes in a folder
 
@@ -147,8 +173,8 @@ right beside it, and nothing else moves.
 
 ## Removing
 
-`omarchy plugin disable auxxed.folder` takes the folders off the bar and every
-widget they held reappears where it sits. Then delete
+`omarchy plugin remove auxxed.folder` takes the folders off the bar, so every
+widget they held shows again where it sits, and deletes
 `~/.config/omarchy/plugins/auxxed.folder`.
 
 ## License
