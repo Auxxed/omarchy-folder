@@ -10,7 +10,7 @@ const load = (src) => new Function(
   "\nreturn {plain, findEntry, anchoredIds, nameList, tooltip, revealOpacity, rowOffset, closeChoice}"
 )();
 
-const oldF = load(execFileSync("git", ["show", "main:Folder.js"], { cwd: ROOT, encoding: "utf8" }));
+const oldF = load(execFileSync("git", ["show", "41c57e42bdf7:Folder.js"], { cwd: ROOT, encoding: "utf8" }));
 const newF = load(fs.readFileSync(path.join(ROOT, "Folder.js"), "utf8"));
 
 const layout = {
